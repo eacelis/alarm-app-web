@@ -1,35 +1,53 @@
 "use client";
 
+import { AddAlarmModal, type EditableAlarm } from "@/app/components/add-alarm-modal";
+import { AlarmDetailsModal } from "@/app/components/alarm-details-modal";
+import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 
-type Alarm = {
-  time: string;
-  label: string;
+type Alarm = EditableAlarm & {
   icon: "sun" | "book" | "meal";
-  activeDays: number[];
   enabled: boolean;
 };
 
-const alarms: Alarm[] = [
+const initialAlarms: Alarm[] = [
   {
-    time: "06:30",
-    label: "Despertar",
+    id: "wake-up",
+    name: "Despertar",
+    startTime: "06:30",
+    endTime: "07:00",
     icon: "sun",
     activeDays: [0, 3, 4],
+    origin: "Casa",
+    destination: "Trabajo",
+    sound: "Suave",
+    travelMinutes: 25,
     enabled: true,
   },
   {
-    time: "10:00",
-    label: "Clase 1",
+    id: "class-1",
+    name: "Clase 1",
+    startTime: "10:00",
+    endTime: "11:30",
     icon: "book",
     activeDays: [0, 4],
+    origin: "Casa",
+    destination: "Universidad",
+    sound: "Clasico",
+    travelMinutes: 40,
     enabled: true,
   },
   {
-    time: "12:50",
-    label: "Almuerzo",
+    id: "lunch",
+    name: "Almuerzo",
+    startTime: "12:50",
+    endTime: "13:30",
     icon: "meal",
     activeDays: [5],
+    origin: "Oficina",
+    destination: "Restaurante",
+    sound: "Por defecto",
+    travelMinutes: 10,
     enabled: false,
   },
 ];
@@ -131,59 +149,73 @@ function MenuItem({
   icon,
   active = false,
   onClick,
+  href,
 }: {
   label: string;
   icon: React.ReactNode;
   active?: boolean;
   onClick?: () => void;
+  href?: string;
 }) {
+  const className = `flex h-12 w-full items-center gap-3 rounded-[9px] px-4 text-left text-[1.05rem] font-semibold transition ${
+    active ? "border border-white/80 text-white" : "text-white/90 hover:bg-white/5"
+  }`;
+
+  if (href) {
+    return (
+      <Link href={href} className={className}>
+        <span>{icon}</span>
+        <span>{label}</span>
+      </Link>
+    );
+  }
+
   return (
-    <button
-      type="button"
-      onClick={onClick}
-      className={`flex h-12 w-full items-center gap-3 rounded-[9px] px-4 text-left text-[1.05rem] font-semibold transition ${
-        active ? "border border-white/80 text-white" : "text-white/90 hover:bg-white/5"
-      }`}
-    >
+    <button type="button" onClick={onClick} className={className}>
       <span>{icon}</span>
       <span>{label}</span>
     </button>
   );
 }
 
-function AlarmCard({ alarm }: { alarm: Alarm }) {
-  const [activeDays, setActiveDays] = useState(alarm.activeDays);
-  const [enabled, setEnabled] = useState(alarm.enabled);
-
-  function toggleDay(dayIndex: number) {
-    setActiveDays((currentDays) =>
-      currentDays.includes(dayIndex)
-        ? currentDays.filter((currentDay) => currentDay !== dayIndex)
-        : [...currentDays, dayIndex].sort((left, right) => left - right),
-    );
-  }
-
+function AlarmCard({
+  alarm,
+  onOpen,
+  onToggleDay,
+  onToggleEnabled,
+}: {
+  alarm: Alarm;
+  onOpen: () => void;
+  onToggleDay: (dayIndex: number) => void;
+  onToggleEnabled: () => void;
+}) {
   return (
-    <article className="flex items-center gap-4 rounded-[14px] bg-[#21e36c] px-5 py-5 text-black shadow-[5px_6px_0px_#000]">
+    <article
+      onClick={onOpen}
+      className="flex cursor-pointer flex-wrap items-center gap-4 rounded-[14px] bg-[#21e36c] px-4 py-5 text-black shadow-[5px_6px_0px_#000] transition hover:-translate-y-0.5 sm:px-5"
+    >
       <div className="flex h-[52px] w-[52px] items-center justify-center rounded-[8px] border border-black/60">
         <AlarmTypeIcon icon={alarm.icon} />
       </div>
 
-      <div className="min-w-[140px]">
-        <p className="text-[2rem] font-bold leading-none">{alarm.time}</p>
-        <p className="mt-1 text-[1.2rem]">{alarm.label}</p>
+      <div className="min-w-0 flex-1 sm:flex-none">
+        <p className="text-[2rem] font-bold leading-none">{alarm.startTime}</p>
+        <p className="mt-1 text-[1.2rem]">{alarm.name}</p>
       </div>
 
-      <div className="ml-auto flex items-center gap-3">
-        <div className="flex items-center gap-2">
+      <div className="flex w-full flex-wrap items-center justify-between gap-3 xl:ml-auto xl:w-auto xl:justify-end">
+        <div className="flex flex-wrap items-center gap-2">
           {weekDays.map((day, index) => {
-            const isActive = activeDays.includes(index);
+            const isActive = alarm.activeDays.includes(index);
             return (
               <button
                 type="button"
                 key={`${day}-${index}`}
                 aria-pressed={isActive}
-                onClick={() => toggleDay(index)}
+                onClick={(event) => {
+                  event.stopPropagation();
+                  onToggleDay(index);
+                }}
                 className={`flex h-9 w-9 items-center justify-center rounded-full border border-black text-sm ${
                   isActive ? "bg-[#061d11] text-white" : "bg-transparent text-black"
                 }`}
@@ -196,13 +228,16 @@ function AlarmCard({ alarm }: { alarm: Alarm }) {
 
         <button
           type="button"
-          aria-pressed={enabled}
-          onClick={() => setEnabled((currentValue) => !currentValue)}
+          aria-pressed={alarm.enabled}
+          onClick={(event) => {
+            event.stopPropagation();
+            onToggleEnabled();
+          }}
           className="relative h-8 w-[52px] rounded-full border border-black/70 bg-[#061d11] transition"
         >
           <span
             className={`absolute top-1 h-6 w-6 rounded-full transition ${
-              enabled ? "right-1 bg-[#22e36e]" : "left-1 bg-[#e5e5e5]"
+              alarm.enabled ? "right-1 bg-[#22e36e]" : "left-1 bg-[#e5e5e5]"
             }`}
           />
         </button>
@@ -212,7 +247,13 @@ function AlarmCard({ alarm }: { alarm: Alarm }) {
 }
 
 export default function AlarmsPage() {
+  const [alarmItems, setAlarmItems] = useState(initialAlarms);
+  const [isAddAlarmOpen, setIsAddAlarmOpen] = useState(false);
+  const [selectedAlarm, setSelectedAlarm] = useState<Alarm | null>(null);
+  const [editingAlarm, setEditingAlarm] = useState<Alarm | null>(null);
   const [isSyncOpen, setIsSyncOpen] = useState(false);
+  const [alarmFeedback, setAlarmFeedback] = useState<string | null>(null);
+  const [monthMessage, setMonthMessage] = useState(false);
   const [showSyncSuccess, setShowSyncSuccess] = useState(false);
   const importInputRef = useRef<HTMLInputElement>(null);
 
@@ -228,6 +269,30 @@ export default function AlarmsPage() {
     return () => window.clearTimeout(timeoutId);
   }, [showSyncSuccess]);
 
+  useEffect(() => {
+    if (!alarmFeedback) {
+      return;
+    }
+
+    const timeoutId = window.setTimeout(() => {
+      setAlarmFeedback(null);
+    }, 2200);
+
+    return () => window.clearTimeout(timeoutId);
+  }, [alarmFeedback]);
+
+  useEffect(() => {
+    if (!monthMessage) {
+      return;
+    }
+
+    const timeoutId = window.setTimeout(() => {
+      setMonthMessage(false);
+    }, 2200);
+
+    return () => window.clearTimeout(timeoutId);
+  }, [monthMessage]);
+
   function handleSyncSuccess() {
     setIsSyncOpen(false);
     setShowSyncSuccess(true);
@@ -242,10 +307,33 @@ export default function AlarmsPage() {
     event.target.value = "";
   }
 
+  function handleToggleDay(alarmId: string, dayIndex: number) {
+    setAlarmItems((currentAlarms) =>
+      currentAlarms.map((alarm) =>
+        alarm.id !== alarmId
+          ? alarm
+          : {
+              ...alarm,
+              activeDays: alarm.activeDays.includes(dayIndex)
+                ? alarm.activeDays.filter((currentDay) => currentDay !== dayIndex)
+                : [...alarm.activeDays, dayIndex].sort((left, right) => left - right),
+            },
+      ),
+    );
+  }
+
+  function handleToggleEnabled(alarmId: string) {
+    setAlarmItems((currentAlarms) =>
+      currentAlarms.map((alarm) =>
+        alarm.id === alarmId ? { ...alarm, enabled: !alarm.enabled } : alarm,
+      ),
+    );
+  }
+
   return (
-    <main className="min-h-screen bg-[#112116] px-10 py-8 text-white">
-      <div className="mx-auto flex min-h-[calc(100vh-4rem)] max-w-[1680px] overflow-hidden rounded-none border border-white/15 bg-[linear-gradient(90deg,#072414_0%,#0a2515_20%,#0a2415_55%,#082313_100%)]">
-        <aside className="flex w-[230px] flex-col border-r border-white/75 px-5 py-5">
+    <main className="min-h-screen bg-[#112116] px-3 py-4 text-white sm:px-4 lg:px-8 lg:py-8 2xl:px-10">
+      <div className="mx-auto flex min-h-[calc(100vh-2rem)] max-w-[1680px] flex-col overflow-hidden rounded-none border border-white/15 bg-[linear-gradient(90deg,#072414_0%,#0a2515_20%,#0a2415_55%,#082313_100%)] xl:min-h-[calc(100vh-4rem)] xl:flex-row">
+        <aside className="flex w-full flex-col border-b border-white/75 px-4 py-5 sm:px-5 xl:w-[230px] xl:border-b-0 xl:border-r">
           <div className="flex items-center gap-3">
             <AvatarIcon />
             <div>
@@ -257,12 +345,12 @@ export default function AlarmsPage() {
           <div className="mt-10 space-y-4">
             <MenuItem label="Sincronizar" icon={<SyncIcon />} onClick={() => setIsSyncOpen(true)} />
             <MenuItem label="Alarmas" icon={<AlarmGlyph />} active />
-            <MenuItem label="Rutinas" icon={<ListIcon />} />
+            <MenuItem label="Rutinas" icon={<ListIcon />} href="/routines" />
           </div>
         </aside>
 
         <section className="flex min-w-0 flex-1 flex-col">
-          <header className="flex items-center justify-between border-b border-white/20 px-7 py-5">
+          <header className="flex flex-wrap items-center justify-between gap-4 border-b border-white/20 px-4 py-5 sm:px-6 xl:px-7">
             <div className="flex items-center gap-3">
               <AlarmGlyph />
               <h1 className="text-[2.1rem] font-bold">Mis Alarmas</h1>
@@ -270,6 +358,10 @@ export default function AlarmsPage() {
 
             <button
               type="button"
+              onClick={() => {
+                setEditingAlarm(null);
+                setIsAddAlarmOpen(true);
+              }}
               className="inline-flex h-11 items-center gap-3 rounded-[10px] border border-white/80 px-6 text-lg font-semibold text-white transition hover:bg-white/5"
             >
               <PlusIcon />
@@ -278,21 +370,37 @@ export default function AlarmsPage() {
           </header>
 
           <div className="flex flex-1 flex-col justify-between">
-            <div className="space-y-5 px-7 py-20">
-              {alarms.map((alarm) => (
-                <AlarmCard key={`${alarm.time}-${alarm.label}`} alarm={alarm} />
+            <div className="space-y-5 px-4 py-8 sm:px-6 lg:py-12 xl:px-7 xl:py-20">
+              {alarmItems.map((alarm) => (
+                <AlarmCard
+                  key={alarm.id}
+                  alarm={alarm}
+                  onOpen={() => setSelectedAlarm(alarm)}
+                  onToggleDay={(dayIndex) => handleToggleDay(alarm.id, dayIndex)}
+                  onToggleEnabled={() => handleToggleEnabled(alarm.id)}
+                />
               ))}
             </div>
 
-            <div className="border-t border-black/20 bg-[#21e36c] px-7 py-7">
+            <div className="border-t border-black/20 bg-[#21e36c] px-4 py-7 sm:px-6 xl:px-7">
               <div className="mx-auto flex w-full max-w-[610px] overflow-hidden rounded-[14px] border border-black/70 bg-[#21e36c] shadow-[5px_5px_0px_#000]">
-                <button type="button" className="flex-1 bg-[#071d11] px-8 py-4 text-lg font-semibold text-white">
+                <Link
+                  href="/alarms"
+                  className="flex-1 bg-[#071d11] px-8 py-4 text-center text-lg font-semibold text-white"
+                >
                   Hoy
-                </button>
-                <button type="button" className="flex-1 px-8 py-4 text-lg font-semibold text-black">
+                </Link>
+                <Link
+                  href="/alarms/week"
+                  className="flex-1 px-8 py-4 text-center text-lg font-semibold text-black"
+                >
                   Semana
-                </button>
-                <button type="button" className="flex-1 border-l border-black/40 px-8 py-4 text-lg font-semibold text-black">
+                </Link>
+                <button
+                  type="button"
+                  onClick={() => setMonthMessage(true)}
+                  className="flex-1 border-l border-black/40 px-8 py-4 text-lg font-semibold text-black"
+                >
                   Mes
                 </button>
               </div>
@@ -302,8 +410,14 @@ export default function AlarmsPage() {
       </div>
 
       {isSyncOpen ? (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 px-6">
-          <div className="w-full max-w-[404px] rounded-[12px] bg-[#18e66b] p-6 text-black shadow-[0_22px_50px_rgba(0,0,0,0.35)]">
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 px-6"
+          onClick={() => setIsSyncOpen(false)}
+        >
+          <div
+            onClick={(event) => event.stopPropagation()}
+            className="w-full max-w-[404px] rounded-[12px] bg-[#18e66b] p-6 text-black shadow-[0_22px_50px_rgba(0,0,0,0.35)]"
+          >
             <div className="flex justify-end">
               <button
                 type="button"
@@ -345,6 +459,74 @@ export default function AlarmsPage() {
               </div>
             </div>
           </div>
+        </div>
+      ) : null}
+
+      {selectedAlarm ? (
+        <AlarmDetailsModal
+          alarm={selectedAlarm}
+          onClose={() => setSelectedAlarm(null)}
+          onDelete={() => {
+            setAlarmItems((currentAlarms) =>
+              currentAlarms.filter((alarm) => alarm.id !== selectedAlarm.id),
+            );
+            setSelectedAlarm(null);
+          }}
+          onEdit={() => {
+            setEditingAlarm(selectedAlarm);
+            setSelectedAlarm(null);
+            setIsAddAlarmOpen(true);
+          }}
+        />
+      ) : null}
+
+      {isAddAlarmOpen ? (
+        <AddAlarmModal
+          mode={editingAlarm ? "edit" : "create"}
+          initialAlarm={editingAlarm}
+          onClose={() => {
+            setEditingAlarm(null);
+            setIsAddAlarmOpen(false);
+          }}
+          onSave={(alarm) => {
+            setIsAddAlarmOpen(false);
+
+            if (editingAlarm) {
+              setAlarmItems((currentAlarms) =>
+                currentAlarms.map((currentAlarm) =>
+                  currentAlarm.id === editingAlarm.id
+                    ? { ...currentAlarm, ...alarm, icon: currentAlarm.icon, enabled: currentAlarm.enabled }
+                    : currentAlarm,
+                ),
+              );
+              setEditingAlarm(null);
+              setAlarmFeedback("alarma editada");
+              return;
+            }
+
+            setAlarmItems((currentAlarms) => [
+              {
+                ...alarm,
+                id: alarm.id || `alarm-${Date.now()}`,
+                icon: "sun",
+                enabled: true,
+              },
+              ...currentAlarms,
+            ]);
+            setAlarmFeedback("alarma añadida");
+          }}
+        />
+      ) : null}
+
+      {alarmFeedback ? (
+        <div className="fixed bottom-24 left-1/2 z-[60] -translate-x-1/2 rounded-[10px] bg-[#18e66b] px-6 py-3 text-base font-semibold text-black shadow-[0_16px_30px_rgba(0,0,0,0.35)]">
+          {alarmFeedback}
+        </div>
+      ) : null}
+
+      {monthMessage ? (
+        <div className="fixed bottom-24 left-1/2 z-[60] -translate-x-1/2 rounded-[10px] bg-[#18e66b] px-6 py-3 text-base font-semibold text-black shadow-[0_16px_30px_rgba(0,0,0,0.35)]">
+          no disponible aun
         </div>
       ) : null}
 

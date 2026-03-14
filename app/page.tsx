@@ -30,9 +30,8 @@ export default function Home() {
               <div className="flex h-12 items-center rounded-md border border-black/15 bg-[#052717] pr-3 focus-within:border-black/40">
                 <input
                   type="password"
-                  value="12345678"
-                  readOnly
-                  className="h-full flex-1 bg-transparent px-4 text-[0.98rem] tracking-[0.18em] text-white outline-none"
+                  placeholder="........"
+                  className="h-full flex-1 bg-transparent px-4 text-[0.98rem] tracking-[0.18em] text-white outline-none placeholder:text-white/90"
                   aria-label="Contrasena"
                 />
                 <button
